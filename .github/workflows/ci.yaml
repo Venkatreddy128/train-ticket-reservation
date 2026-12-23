@@ -1,13 +1,20 @@
+
+# File: .github/workflows/tomcat-deploy.yml
+
 name: CI/CD Pipeline with Tomcat
 
 on:
   push:
     branches:
-      - master
+      - dev
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
+    # GitHub Actions Environment
+    environment:
+      name: dev
 
     steps:
 
@@ -35,7 +42,7 @@ jobs:
       - name: Test
         run: mvn test
 
-      # 6. Package
+      # 6. Package WAR
       - name: Package
         run: mvn package
 
@@ -49,9 +56,9 @@ jobs:
       - name: Deploy to Tomcat
         run: |
           curl --fail --show-error \
-          --user "${{ secrets.TOMCAT_USERNAME }}:${{ secrets.TOMCAT_PASSWORD }}" \
-          --upload-file target/*.war \
-          "${{ secrets.TOMCAT_URL }}/manager/text/deploy?path=/myapp&update=true"
+            --user "${{ secrets.TOMCAT_USERNAME }}:${{ secrets.TOMCAT_PASSWORD }}" \
+            --upload-file target/*.war \
+            "${{ secrets.TOMCAT_URL }}/manager/text/deploy?path=/myapp&update=true"
 
       # 9. Deployment Status
       - name: Deployment Success
