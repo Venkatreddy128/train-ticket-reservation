@@ -6,111 +6,46 @@ on:
       - dev
 
 jobs:
+
   build:
     runs-on: ubuntu-latest
 
-    # Connect Dev Environment
-    environment: dev
-
     steps:
-
-      # 1. Checkout Source Code
-      - name: Checkout Source
+      - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 2. Setup Java 17
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
 
-      # 3. Validate
-      - name: Validate
-        run: mvn validate
+      - name: Build WAR
+        run: mvn clean package
 
-      # 4. Compile
-      - name: Compile
-        run: mvn compile
+      - name: Upload WAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: application-war
+          path: target/*.war
 
-      # 5. Test
-      - name: Test
-        run: mvn test
+  deploy:
+    runs-on: ubuntu-latest
 
-      # 6. Package
-      - name: Package
-        run: mvn package
+    needs: build
 
-      # 7. Verify WAR File
-      - name: Verify WAR
-        run: |
-          ls -lh target/*.war
+    environment: dev
 
-          WAR_FILE=$(find target -maxdepth 1 -name "*.war" ! -name "original-*" | head -n 1)
+    steps:
+      - name: Download WAR
+        uses: actions/download-artifact@v4
+        with:
+          name: application-war
+          path: target/
 
-          if [ -z "$WAR_FILE" ]; then
-            echo "ERROR: WAR file not found"
-            exit 1
-          fi
-
-          echo "WAR file found successfully"
-
-      # 8. Deploy WAR to Tomcat
       - name: Deploy to Tomcat
-        env:
-          TOMCAT_HOST: ${{ secrets.TOMCAT_URL }}
-          TOMCAT_USERNAME: ${{ secrets.TOMCAT_USER }}
-          TOMCAT_PASSWORD: ${{ secrets.TOMCAT_PASSWORD }}
-
         run: |
-          set -e
-
-          echo "Checking Tomcat configuration..."
-
-          # Validate secrets
-          if [ -z "$TOMCAT_HOST" ]; then
-            echo "ERROR: Host secret is missing"
-            exit 1
-          fi
-
-          if [ -z "$TOMCAT_USERNAME" ] || [ -z "$TOMCAT_PASSWORD" ]; then
-            echo "ERROR: Tomcat credentials are missing"
-            exit 1
-          fi
-
-          # Clean host value
-          TOMCAT_HOST=$(printf '%s' "$TOMCAT_HOST" | tr -d '\r\n')
-          TOMCAT_HOST=$(echo "$TOMCAT_HOST" | xargs)
-
-          # Remove protocol
-          TOMCAT_HOST="${TOMCAT_HOST#http://}"
-          TOMCAT_HOST="${TOMCAT_HOST#https://}"
-
-          # Remove path and port
-          TOMCAT_HOST="${TOMCAT_HOST%%/*}"
-          TOMCAT_HOST="${TOMCAT_HOST%:8080}"
-
-          # Construct deployment URL
-          TOMCAT_URL="http://${TOMCAT_HOST}:8080"
-
-          echo "Tomcat URL: $TOMCAT_URL"
-
-          # Find WAR file
-          WAR_FILE=$(find target -maxdepth 1 -name "*.war" ! -name "original-*" | head -n 1)
-
-          if [ -z "$WAR_FILE" ]; then
-            echo "ERROR: WAR file not found"
-            exit 1
-          fi
-
-          echo "WAR file found: $WAR_FILE"
-          echo "Starting Dev deployment..."
-
-          # Deploy to Tomcat
-          curl --globoff --fail --show-error \
-            --user "${TOMCAT_USERNAME}:${TOMCAT_PASSWORD}" \
-            --upload-file "$WAR_FILE" \
-            "${TOMCAT_URL}/manager/text/deploy?path=/myapp&update=true"
-
-          echo "Dev deployment completed successfully!"
+          curl --fail --show-error \
+            --user "${{ secrets.TOMCAT_USERNAME }}:${{ secrets.TOMCAT_PASSWORD }}" \
+            --upload-file target/*.war \
+            "${{ secrets.TOMCAT_URL }}/manager/text/deploy?path=/myapp&update=true"
