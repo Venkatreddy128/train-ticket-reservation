@@ -3,7 +3,7 @@ name: CI/CD Pipeline with Tomcat
 on:
   push:
     branches:
-      - dev
+      - test
 
 jobs:
 
@@ -34,7 +34,7 @@ jobs:
 
     needs: build
 
-    environment: dev
+    environment: test
 
     steps:
       - name: Download WAR
