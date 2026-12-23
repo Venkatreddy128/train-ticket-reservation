@@ -1,6 +1,4 @@
 
-# File: .github/workflows/tomcat-deploy.yml
-
 name: CI/CD Pipeline with Tomcat
 
 on:
@@ -12,8 +10,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
-    # GitHub Actions Environment
-    environment: dev
+    environment:
+      name: dev
+
     steps:
 
       # 1. Checkout Source Code
@@ -47,17 +46,35 @@ jobs:
       # 7. Verify WAR File
       - name: Verify WAR
         run: |
-          ls -lh target/*.war
-          test -f target/*.war
+          WAR_FILE=$(find target -maxdepth 1 -name "*.war" -print -quit)
 
-      # 8. Deploy WAR to Tomcat
+          if [ -z "$WAR_FILE" ]; then
+            echo "WAR file not found!"
+            exit 1
+          fi
+
+          echo "WAR file found: $WAR_FILE"
+          ls -lh "$WAR_FILE"
+
+      # 8. Check Tomcat Connectivity
+      - name: Check Tomcat Server
+        run: |
+          curl --connect-timeout 15 --fail --show-error \
+            "${{ secrets.TOMCAT_URL }}/manager/text/list" \
+            --user "${{ secrets.TOMCAT_USERNAME }}:${{ secrets.TOMCAT_PASSWORD }}" \
+            -o /dev/null
+
+      # 9. Deploy WAR to Tomcat
       - name: Deploy to Tomcat
         run: |
+          WAR_FILE=$(find target -maxdepth 1 -name "*.war" -print -quit)
+
           curl --fail --show-error \
+            --connect-timeout 30 \
             --user "${{ secrets.TOMCAT_USERNAME }}:${{ secrets.TOMCAT_PASSWORD }}" \
-            --upload-file target/*.war \
+            --upload-file "$WAR_FILE" \
             "${{ secrets.TOMCAT_URL }}/manager/text/deploy?path=/myapp&update=true"
 
-      # 9. Deployment Status
+      # 10. Deployment Success
       - name: Deployment Success
         run: echo "Application deployed successfully!"
