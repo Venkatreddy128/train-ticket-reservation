@@ -13,9 +13,7 @@ jobs:
     runs-on: ubuntu-latest
 
     # GitHub Actions Environment
-    environment:
-      name: dev
-
+    environment: dev
     steps:
 
       # 1. Checkout Source Code
